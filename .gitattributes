@@ -1,0 +1,7 @@
+* text=auto
+*.wasm binary
+*.task binary
+*.mp4 binary
+*.WAV binary
+*.mid binary
+public/mediapipe/wasm/*.js -whitespace

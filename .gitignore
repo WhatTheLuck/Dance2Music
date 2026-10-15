@@ -1,0 +1,15 @@
+node_modules/
+dist/
+/.codex-build-*/
+/screenshots/
+.env
+.env.*
+!.env.example
+*.log
+.vite/
+playwright-report/
+test-results/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
