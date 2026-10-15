@@ -10,9 +10,10 @@
     "preview": "vite preview --host 0.0.0.0",
     "test:score-export": "node scripts/verify-score-export.mjs",
     "test:dance": "node scripts/verify-dance.mjs",
-    "test": "npm run test:dance && npm run test:midi && npm run test:score-export",
+    "test": "npm run test:dance && npm run test:midi && npm run test:score-export && npm run test:samples",
     "test:midi": "node scripts/verify-midi.mjs",
-    "test:browser": "node scripts/verify-browser.mjs"
+    "test:browser": "node scripts/verify-browser.mjs",
+    "test:samples": "node scripts/verify-samples.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",

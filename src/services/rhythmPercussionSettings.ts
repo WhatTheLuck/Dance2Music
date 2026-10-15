@@ -1,4 +1,4 @@
-import { isRhythmPercussionSettings, type RhythmPercussionSettings } from '../config/rhythmPercussion'
+import { normalizeRhythmSettings, type RhythmPercussionSettings } from '../config/rhythmPercussion'
 
 const SETTINGS_API_URL = '/api/rhythm-percussion-settings'
 const SETTINGS_FILE_URL = '/config/rhythm-percussion-settings.json'
@@ -9,7 +9,8 @@ export async function loadRhythmPercussionSettings(): Promise<RhythmPercussionSe
       const response = await fetch(url, { cache: 'no-store' })
       if (!response.ok) continue
       const value: unknown = await response.json()
-      if (isRhythmPercussionSettings(value)) return value
+      const settings = normalizeRhythmSettings(value)
+      if (settings) return settings
     } catch {
       // The writable endpoint is intentionally optional on static deployments.
     }

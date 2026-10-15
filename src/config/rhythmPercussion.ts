@@ -1,3 +1,5 @@
+import { DRUM_SAMPLES } from './drumkit'
+
 export type RhythmLimbId = 'leftHand' | 'rightHand' | 'leftFoot' | 'rightFoot'
 export type RhythmDetectionTarget = 'position' | 'speed' | 'acceleration'
 export type RhythmThresholdDirection = 'above' | 'below'
@@ -13,6 +15,7 @@ export interface RhythmInstrumentRule {
 }
 
 export interface RhythmPercussionSettings {
+  kitVersion: 'planet-v1'
   visibleLimbs: Record<RhythmLimbId, boolean>
   historyMs: number
   smoothingSamples: number
@@ -60,14 +63,17 @@ const DEFAULT_RHYTHM_INSTRUMENTS = [
 ] as const
 
 export function createDefaultRhythmInstruments(): RhythmInstrumentRule[] {
-  return DEFAULT_RHYTHM_INSTRUMENTS.map(({ name, a, b, c }, index) => ({
-    id: `rhythm-${36 + index}`,
-    name,
-    channel: 13,
-    pitch: 36 + index,
-    probabilityFactor: ['Kick', 'Snare', 'Clap', 'Closed Hi-Hat', 'Open Hi-Hat'].includes(name) ? 5 : 1,
-    steps: createRhythmSteps(name, a, b, c),
-  }))
+  return DRUM_SAMPLES.map((sample) => {
+    const { a, b, c } = DEFAULT_RHYTHM_INSTRUMENTS[sample.pattern]
+    return {
+      id: `rhythm-${sample.pitch}`,
+      name: sample.name,
+      channel: 13,
+      pitch: sample.pitch,
+      probabilityFactor: [36, 38, 40, 42, 46].includes(sample.pitch) ? 5 : 1,
+      steps: createRhythmSteps(sample.name, a, b, c),
+    }
+  })
 }
 
 function createRhythmSteps(name: string, a: readonly number[], b: readonly number[], c: readonly number[]): RhythmStepState[] {
@@ -100,6 +106,7 @@ export const RHYTHM_LIMBS = [
 }>
 
 export const DEFAULT_RHYTHM_PERCUSSION_SETTINGS: RhythmPercussionSettings = {
+  kitVersion: 'planet-v1',
   visibleLimbs: {
     leftHand: true,
     rightHand: true,
@@ -149,10 +156,10 @@ const NUMBER_RANGES = {
   maxQueuedHits: [1, 16],
   deadZoneSteps: [0, 1],
   aProbabilityMultiplier: [1, 5],
-} as const satisfies Record<Exclude<keyof RhythmPercussionSettings, 'visibleLimbs' | 'peakEnabled' | 'peakTarget' | 'thresholdEnabled' | 'thresholdTarget' | 'thresholdDirection' | 'instruments'>, readonly [number, number]>
+} as const satisfies Record<Exclude<keyof RhythmPercussionSettings, 'kitVersion' | 'visibleLimbs' | 'peakEnabled' | 'peakTarget' | 'thresholdEnabled' | 'thresholdTarget' | 'thresholdDirection' | 'instruments'>, readonly [number, number]>
 
 export function isRhythmPercussionSettings(value: unknown): value is RhythmPercussionSettings {
-  if (!isRecord(value)) return false
+  if (!isRecord(value) || value.kitVersion !== 'planet-v1') return false
   const visibleLimbs = value.visibleLimbs
   if (!isRecord(visibleLimbs)) return false
   if (!RHYTHM_LIMBS.every(({ id }) => typeof visibleLimbs[id] === 'boolean')) return false
@@ -160,14 +167,15 @@ export function isRhythmPercussionSettings(value: unknown): value is RhythmPercu
   if (typeof value.peakEnabled !== 'boolean' || typeof value.thresholdEnabled !== 'boolean') return false
   if (!isDetectionTarget(value.peakTarget) || !isDetectionTarget(value.thresholdTarget)) return false
   if (value.thresholdDirection !== 'above' && value.thresholdDirection !== 'below') return false
-  if (!Array.isArray(value.instruments) || value.instruments.length !== DEFAULT_RHYTHM_INSTRUMENTS.length) return false
+  if (!Array.isArray(value.instruments) || value.instruments.length !== DRUM_SAMPLES.length) return false
   return value.instruments.every((instrument) => (
     isRecord(instrument)
     && typeof instrument.id === 'string'
     && typeof instrument.name === 'string'
     && instrument.name.length > 0
     && numberInRange(instrument.channel, 1, 16)
-    && numberInRange(instrument.pitch, 0, 127)
+    && Number.isInteger(instrument.pitch)
+    && DRUM_SAMPLES.some(sample => sample.pitch === instrument.pitch)
     && numberInRange(instrument.probabilityFactor, 0, 10)
     && Array.isArray(instrument.steps)
     && instrument.steps.length === RHYTHM_STEP_COUNT
@@ -185,4 +193,16 @@ function numberInRange(value: unknown, min: number, max: number) {
 
 function isDetectionTarget(value: unknown): value is RhythmDetectionTarget {
   return value === 'position' || value === 'speed' || value === 'acceleration'
+}
+
+// Upgrade the original 15-row layout by musical role, preserving tuned detection and step rules.
+export function normalizeRhythmSettings(value: unknown): RhythmPercussionSettings | null {
+  if (isRhythmPercussionSettings(value)) return value
+  if (!isRecord(value) || value.kitVersion !== undefined || !Array.isArray(value.instruments) || value.instruments.length !== 15) return null
+  const legacy = value.instruments
+  const migrated = { ...value, kitVersion: 'planet-v1', instruments: DRUM_SAMPLES.map(sample => ({
+    ...(isRecord(legacy[sample.pattern]) ? legacy[sample.pattern] : {}),
+    id: 'rhythm-' + sample.pitch, name: sample.name, pitch: sample.pitch,
+  })) }
+  return isRhythmPercussionSettings(migrated) ? migrated : null
 }

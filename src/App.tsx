@@ -5,6 +5,8 @@ import { PerformanceStage, type RuntimeStatus } from './components/PerformanceSt
 import { CAMERA_RESOLUTION_PRESETS, DEFAULT_CAMERA_RESOLUTION, type CameraResolution } from './config/camera'
 import { DEFAULT_DANCE_SETTINGS, type DanceSettings } from './config/dance'
 import { DEFAULT_RHYTHM_PERCUSSION_SETTINGS, RHYTHM_LIMBS, RHYTHM_STEP_COUNT, type RhythmInstrumentRule, type RhythmPercussionSettings, type RhythmStepState } from './config/rhythmPercussion'
+import { DRUM_SAMPLES, drumSampleForPitch } from './config/drumkit'
+import { DrumSampler } from './services/audio/DrumSampler'
 import { DANCE_VOICE_RANGES, midiNoteName } from './config/midi'
 import { DEFAULT_TEST_VIDEO_URL, TEST_VIDEOS } from './config/testVideos'
 import { MidiService, type MidiOutputOption } from './services/midi/MidiService'
@@ -37,7 +39,9 @@ const EMPTY_RECORDING_SNAPSHOT: MidiRecordingSnapshot = { elapsedMs: 0, captured
 const NOTIFICATION_DURATION_MS = 5_000
 export default function App() {
   const midi = useMemo(() => new MidiService(), [])
-  const [danceStyle, setDanceStyle] = useState<DanceStyle>('chinese')
+  const sampler = useMemo(() => new DrumSampler(), [])
+  const [samplerStatus, setSamplerStatus] = useState(sampler.snapshot)
+  const [danceStyle, setDanceStyle] = useState<DanceStyle>('rhythm')
   const [danceSettings, setDanceSettings] = useState<DanceSettings>({ ...DEFAULT_DANCE_SETTINGS })
   const [rhythmSettings, setRhythmSettings] = useState<RhythmPercussionSettings>(() => structuredClone(DEFAULT_RHYTHM_PERCUSSION_SETTINGS))
   const [rhythmSettingsLoaded, setRhythmSettingsLoaded] = useState(false)
@@ -69,7 +73,6 @@ export default function App() {
   const audioInputRef = useRef<HTMLInputElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
   const audioUrlRef = useRef<string | null>(null)
-  const midiAutoConnectStartedRef = useRef(false)
   const runtimeSourceErrorRef = useRef<string | null>(null)
   const visibleSourceError = runtime.sourceError === dismissedSourceError ? null : runtime.sourceError
   const notificationMessage = visibleSourceError ?? toast
@@ -115,9 +118,30 @@ export default function App() {
     }
   }, [rhythmSettings])
 
+  useEffect(() => sampler.subscribe(setSamplerStatus), [sampler])
+  useEffect(() => {
+    midi.setHardwareOutputEnabled(danceStyle !== 'rhythm')
+    sampler.stopAll()
+  }, [danceStyle, midi, sampler])
+  useEffect(() => () => sampler.dispose(), [sampler])
+
+  const toggleSampler = async () => {
+    if (samplerStatus.enabled && samplerStatus.state === 'ready') { sampler.setEnabled(false); return }
+    try { await sampler.enable() } catch { setToast('采样加载或播放失败，请点击启用声音重试。') }
+  }
+  const previewSample = async (pitch: number) => {
+    try {
+      await sampler.enable()
+      sampler.trigger(pitch, 100)
+    } catch { setToast('采样试听失败，请点击启用声音重试。') }
+  }
+  const soundEnabled = danceStyle === 'rhythm' ? samplerStatus.enabled && samplerStatus.state === 'ready' : midiSendingEnabled
+  const soundLabel = danceStyle === 'rhythm' ? soundEnabled ? '关闭声音' : '启用声音' : midiSendingEnabled ? '关闭 MIDI 发送' : '开启 MIDI 发送'
+
   useEffect(() => midi.subscribe((signal) => {
+    if (danceStyle === 'rhythm' && signal.type === 'noteOn' && signal.data2 > 0) sampler.trigger(signal.data1, signal.data2)
     if (showMidiSignals) setSignals((current) => [signal, ...current].slice(0, 8))
-  }), [midi, showMidiSignals])
+  }), [danceStyle, midi, sampler, showMidiSignals])
   useEffect(() => () => {
     if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
     midi.allNotesOff()
@@ -215,11 +239,6 @@ export default function App() {
     setToast(connected ? `MIDI 输出已切换到 ${midi.outputName}` : midi.error)
   }, [midi, syncMidiState])
 
-  useEffect(() => {
-    if (midiAutoConnectStartedRef.current) return
-    midiAutoConnectStartedRef.current = true
-    void connectMidi()
-  }, [connectMidi])
 
   const startRecording = useCallback((message = 'MIDI 录制开始。') => {
     midi.recorder.start()
@@ -310,11 +329,11 @@ export default function App() {
           <div className="brand-mark"><Aperture size={20} weight="duotone" /></div>
           <div>
             <strong>DANCE2MUSIC</strong>
-            <span>Dance to MIDI</span>
+            <span>Motion to Rhythm</span>
           </div>
         </div>
 
-        <div className="dance-brand-caption">舞蹈生成音乐</div>
+        <div className="dance-brand-caption">节奏鼓点 · 身体打击乐</div>
 
         <div className="top-actions">
           {source === 'camera' && (
@@ -347,6 +366,7 @@ export default function App() {
               </select>
             </label>
           )}
+          {danceStyle !== 'rhythm' && (
           <label className="camera-device-control midi-port-control" title="选择 MIDI 输出端口">
             <Usb size={17} />
             <select
@@ -361,6 +381,7 @@ export default function App() {
               ))}
             </select>
           </label>
+          )}
           <button
             className="source-button"
             onClick={() => setSource(source === 'camera' ? 'demo' : 'camera')}
@@ -370,6 +391,14 @@ export default function App() {
             {source === 'camera' ? <VideoCamera size={17} /> : <Camera size={17} />}
             {source === 'camera' ? '测试视频' : '实时摄像头'}
           </button>
+          {danceStyle === 'rhythm' ? (
+            <div className="sample-output-controls">
+              <label className="sample-volume"><SpeakerHigh size={17} /><input aria-label="采样音量" type="range" min="0" max="100" value={Math.round(samplerStatus.volume * 100)} onChange={(event) => sampler.setVolume(Number(event.target.value) / 100)} /></label>
+              <button className={soundEnabled ? 'midi-button is-connected' : 'midi-button sample-enable'} onClick={() => void toggleSampler()} disabled={samplerStatus.state === 'loading'} aria-label={soundLabel} aria-pressed={soundEnabled}>
+                <SpeakerHigh size={17} />{samplerStatus.state === 'loading' ? '加载 ' + samplerStatus.loaded + '/16' : soundLabel}
+              </button>
+            </div>
+          ) : (
           <button
             className={midiConnected ? 'midi-button is-connected' : 'midi-button'}
             onClick={toggleMidiConnection}
@@ -379,6 +408,7 @@ export default function App() {
             <Usb size={17} />
             {midiConnected ? '断开 MIDI' : '连接 MIDI'}
           </button>
+          )}
         </div>
       </header>
 
@@ -395,13 +425,14 @@ export default function App() {
               <Play size={20} weight="fill" />
             </button>
             <button
-              className={midiSendingEnabled ? 'rail-button is-enabled' : 'rail-button'}
-              onClick={toggleMidiSending}
-              title={midiSendingEnabled ? '关闭 MIDI 发送' : '开启 MIDI 发送'}
-              aria-label={midiSendingEnabled ? '关闭 MIDI 发送' : '开启 MIDI 发送'}
-              aria-pressed={midiSendingEnabled}
+              className={soundEnabled ? 'rail-button is-enabled' : 'rail-button'}
+              onClick={() => danceStyle === 'rhythm' ? void toggleSampler() : toggleMidiSending()}
+              title={soundLabel}
+              aria-label={soundLabel}
+              aria-pressed={soundEnabled}
+              disabled={danceStyle === 'rhythm' && samplerStatus.state === 'loading'}
             >
-              {midiSendingEnabled ? <SpeakerHigh size={20} weight="fill" /> : <SpeakerSlash size={20} />}
+              {soundEnabled ? <SpeakerHigh size={20} weight="fill" /> : <SpeakerSlash size={20} />}
             </button>
             <button
               className={recording ? 'rail-button rail-record-button is-recording' : 'rail-button rail-record-button'}
@@ -471,7 +502,7 @@ export default function App() {
         <aside className="workbench">
           <div className="workbench-header">
             <div>
-              <h1>舞蹈生成音乐</h1>
+              <h1>{danceStyle === 'rhythm' ? '节奏鼓点' : '舞蹈生成音乐'}</h1>
             </div>
             <SlidersHorizontal size={21} />
           </div>
@@ -485,7 +516,8 @@ export default function App() {
               exit={{ opacity: 0, filter: 'blur(6px)', y: -6 }}
               transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
             >
-                <DancePanel
+                {danceStyle === 'rhythm' && <div className="sample-status" role="status"><SpeakerHigh size={18} /><span>{samplerStatus.error ?? (soundEnabled ? 'Planet Kit · 16 个采样已就绪，动作即可发声。' : samplerStatus.state === 'loading' ? '正在加载采样…' : samplerStatus.state === 'suspended' && samplerStatus.enabled ? '音频已暂停，点击启用声音继续。' : '点击顶部“启用声音”，或点击下方音色试听。')}</span></div>}
+              <DancePanel
                   style={danceStyle}
                   setStyle={(style) => {
                     setDanceStyle(style)
@@ -516,6 +548,7 @@ export default function App() {
           settingsLoaded={rhythmSettingsLoaded}
           saving={rhythmSettingsSaving}
           onSave={saveRhythmSettings}
+          onPreview={(pitch) => void previewSample(pitch)}
         />
       )}
 
@@ -537,10 +570,10 @@ export default function App() {
         {showMidiSignals && (
           <>
             <div className="signal-title">
-              <span>MIDI SIGNAL</span>
-              <strong>{midiConnected ? midi.outputName : 'VISUAL PREVIEW'}</strong>
+              <span>{danceStyle === 'rhythm' ? 'SAMPLE EVENTS' : 'MIDI SIGNAL'}</span>
+              <strong>{danceStyle === 'rhythm' ? 'PLANET KIT · AUDIO' : midiConnected ? midi.outputName : 'VISUAL PREVIEW'}</strong>
             </div>
-            <div className="signal-stream" aria-label="最近的 MIDI 信号">
+            <div className="signal-stream" aria-label={danceStyle === 'rhythm' ? '最近的采样触发' : '最近的 MIDI 信号'}>
               {signals.length ? signals.map((signal, index) => (
                 <motion.span key={`${signal.timestamp}-${signal.type}-${signal.channel}-${signal.data1}-${index}`} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}>
                   <i className={signal.type === 'noteOn' ? 'signal-note' : ''} />
@@ -570,7 +603,7 @@ export default function App() {
           onClick={() => setShowMidiSignals((visible) => !visible)}
         >
           <Waveform size={17} />
-          {showMidiSignals ? '隐藏 MIDI 消息' : '显示 MIDI 消息'}
+          {danceStyle === 'rhythm' ? showMidiSignals ? '隐藏触发记录' : '显示触发记录' : showMidiSignals ? '隐藏 MIDI 消息' : '显示 MIDI 消息'}
         </button>
       </footer>
 
@@ -614,17 +647,17 @@ interface DancePanelProps {
 }
 
 function DancePanel(props: DancePanelProps) {
-  const styleLabel = props.style === 'chinese' ? '中国古典' : props.style === 'modern' ? '现代温柔' : '节奏打击'
+  const styleLabel = props.style === 'chinese' ? '中国古典' : props.style === 'modern' ? '现代温柔' : '节奏鼓点'
   return (
     <>
       <div className="instrument-mode-control">
         <div className="control-caption"><span>生成模式</span><b>{styleLabel}</b></div>
         <SegmentedControl
-          options={[["中国古典", "chinese"], ["现代温柔", "modern"], ["节奏打击", "rhythm"]]}
+          options={[["节奏鼓点", "rhythm"], ["中国古典", "chinese"], ["现代温柔", "modern"]]}
           value={props.style}
           onChange={props.setStyle}
         />
-        <small className="mode-note">{props.style === 'chinese' ? '太鼓 Pattern · 古筝 · 萧' : props.style === 'modern' ? '音频 2 · CH1 CC103 · 大提琴' : '四肢运动曲线 · 32 Step 量化 · CH13 打击乐'}</small>
+        <small className="mode-note">{props.style === 'chinese' ? '太鼓 Pattern · 古筝 · 萧' : props.style === 'modern' ? '音频 2 · CH1 CC103 · 大提琴' : '四肢运动曲线 · 32 Step 量化 · Planet Kit 采样'}</small>
       </div>
       <section className="dance-rule">
         <Waveform size={20} />
@@ -705,6 +738,7 @@ function RhythmPercussionSequencer({
   settingsLoaded,
   saving,
   onSave,
+  onPreview,
 }: {
   settings: RhythmPercussionSettings
   setSettings: Dispatch<SetStateAction<RhythmPercussionSettings>>
@@ -713,6 +747,7 @@ function RhythmPercussionSequencer({
   settingsLoaded: boolean
   saving: boolean
   onSave: () => Promise<void>
+  onPreview: (pitch: number) => void
 }) {
   const update = <Key extends keyof RhythmPercussionSettings>(key: Key, value: RhythmPercussionSettings[Key]) => {
     setSettings((current) => ({ ...current, [key]: value }))
@@ -737,7 +772,7 @@ function RhythmPercussionSequencer({
   return (
     <section className="rhythm-sequencer" aria-label="打击乐配置">
       <header className="rhythm-sequencer-header">
-        <div><strong>打击乐配置</strong><span>{settings.instruments.length} TRACKS · 8 BEATS · 32 STEPS</span></div>
+        <div><strong>打击乐配置</strong><span>{settings.instruments.length} SAMPLES · 8 BEATS · 32 STEPS</span></div>
         <div className="rhythm-sequencer-header-actions">
           <button className="rhythm-save-button" disabled={!settingsLoaded || saving} onClick={() => void onSave()}>
             <FloppyDisk size={15} />
@@ -784,9 +819,11 @@ function RhythmPercussionSequencer({
           {settings.instruments.map((instrument, instrumentIndex) => (
             <article className="rhythm-track" key={instrument.id}>
               <header className="rhythm-track-header">
-                <input aria-label={`音色 ${instrumentIndex + 1} 名称`} value={instrument.name} onChange={(event) => updateInstrument(instrumentIndex, { name: event.target.value })} />
-                <label>CH <input aria-label={`${instrument.name} Channel`} type="number" min={1} max={16} value={instrument.channel} onChange={(event) => updateInstrument(instrumentIndex, { channel: clampNumber(event.target.valueAsNumber, 1, 16, instrument.channel) })} /></label>
-                <label>PITCH <input aria-label={`${instrument.name} Pitch`} type="number" min={0} max={127} value={instrument.pitch} onChange={(event) => updateInstrument(instrumentIndex, { pitch: clampNumber(event.target.valueAsNumber, 0, 127, instrument.pitch) })} /></label>
+                <label className="sample-track-select"><span>P{instrument.pitch}</span><select aria-label={'轨道 ' + (instrumentIndex + 1) + ' 采样'} value={instrument.pitch} title={drumSampleForPitch(instrument.pitch)?.fileName} onChange={(event) => {
+                  const sample = drumSampleForPitch(Number(event.target.value))!
+                  updateInstrument(instrumentIndex, { pitch: sample.pitch, name: sample.name })
+                }}>{DRUM_SAMPLES.map(sample => <option key={sample.pitch} value={sample.pitch}>{sample.pitch} · {sample.name}</option>)}</select></label>
+                <button className="sample-preview" aria-label={'试听 ' + instrument.name} title={drumSampleForPitch(instrument.pitch)?.fileName} onClick={() => onPreview(instrument.pitch)}><Play size={13} weight="fill" />试听</button>
                 <label className="rhythm-track-factor">概率因子 <input aria-label={`${instrument.name} 概率因子`} type="range" min={0} max={10} step={0.1} value={instrument.probabilityFactor} onChange={(event) => updateInstrument(instrumentIndex, { probabilityFactor: Number(event.target.value) })} /><output>{instrument.probabilityFactor.toFixed(1)}</output></label>
               </header>
               <div className="rhythm-track-steps" aria-label={`${instrument.name} 的 32 Step 卡拍位置`}>
@@ -1001,7 +1038,7 @@ function MidiPianoRoll({ snapshot, recording, danceStyle, bpm }: { snapshot: Mid
     && note.startMs <= viewEnd
   ))
   const cursorX = timeToX(snapshot.elapsedMs)
-  const instrumentLabel = danceStyle === 'chinese' ? '中国古典舞蹈' : danceStyle === 'modern' ? '现代温柔舞蹈' : '节奏打击'
+  const instrumentLabel = danceStyle === 'chinese' ? '中国古典舞蹈' : danceStyle === 'modern' ? '现代温柔舞蹈' : '节奏鼓点'
   const rangeLabel = danceVoices.map((voice) => voice.label + ' ' + midiNoteName(voice.min) + '–' + midiNoteName(voice.max)).join(' · ')
   useEffect(() => {
     cursorTimingRef.current = { elapsedMs: snapshot.elapsedMs, measuredAt: snapshot.capturedAt }

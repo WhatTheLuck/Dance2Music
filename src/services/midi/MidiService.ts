@@ -21,6 +21,7 @@ export class MidiService {
   private noteTimers = new Map<string, number>()
   private activeNotes = new Set<string>()
   private outputEnabled = true
+  private hardwareOutputEnabled = false
   error: string | null = null
 
   get connected() {
@@ -110,6 +111,12 @@ export class MidiService {
     this.error = null
     this.notifyConnectionChange()
     return true
+  }
+
+  setHardwareOutputEnabled(enabled: boolean) {
+    if (this.hardwareOutputEnabled === enabled) return
+    this.allNotesOff()
+    this.hardwareOutputEnabled = enabled
   }
 
   setSendingEnabled(enabled: boolean) {
@@ -263,7 +270,7 @@ export class MidiService {
     const noteKey = `${channel}:${data1}`
     if (type === 'noteOn' && data2 > 0) this.activeNotes.add(noteKey)
     if (type === 'noteOff' || (type === 'noteOn' && data2 === 0)) this.activeNotes.delete(noteKey)
-    if (this.outputEnabled) this.output?.send([statusBase | channel, data1, data2])
+    if (this.outputEnabled && this.hardwareOutputEnabled) this.output?.send([statusBase | channel, data1, data2])
     this.recorder.capture(signal)
     this.pianoRoll.capture(signal)
     this.listeners.forEach((listener) => listener(signal))

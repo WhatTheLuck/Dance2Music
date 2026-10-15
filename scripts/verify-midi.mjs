@@ -8,6 +8,7 @@ const sent = []
 const output = { id: 'test', name: 'Dance2Music test output', state: 'connected', async open() {}, async close() {}, send(bytes) { sent.push(bytes) } }
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { async requestMIDIAccess() { return { outputs: new Map([[output.id, output]]), addEventListener() {} } } } })
 const midi = new MidiService()
+midi.setHardwareOutputEnabled(true)
 assert.equal(await midi.connect(), true)
 sent.length = 0
 const events = []

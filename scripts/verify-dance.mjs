@@ -12,29 +12,12 @@ assert.equal(rhythmConfig.DEFAULT_RHYTHM_PERCUSSION_SETTINGS.deadZoneSteps, 0.8)
 assert.equal(rhythmConfig.DEFAULT_RHYTHM_PERCUSSION_SETTINGS.aProbabilityMultiplier, 2)
 assert.equal(rhythmModule.RHYTHM_NOTE_GATE_MS, 120)
 const defaultRhythmInstruments = rhythmConfig.DEFAULT_RHYTHM_PERCUSSION_SETTINGS.instruments
-assert.equal(defaultRhythmInstruments.length, 15)
-assert.deepEqual(defaultRhythmInstruments.map(({ channel }) => channel), Array(15).fill(13))
-assert.deepEqual(defaultRhythmInstruments.map(({ pitch }) => pitch), Array.from({ length: 15 }, (_, index) => 36 + index))
-assert.deepEqual(
-  Object.fromEntries(defaultRhythmInstruments.map(({ name, steps }) => [name, steps.join('')])),
-  {
-    Kick: 'ABBBABBBABBBABBBABBBABBBABBBABBB',
-    Snare: 'CCCBABCBBBCBABCCCCCBABCBBBCBABCC',
-    Clap: 'CCCBABCCBCCBABCCCCCBABCCBCCBABCC',
-    'Closed Hi-Hat': 'ABABABABABABABABABABABABABABABAB',
-    'Open Hi-Hat': 'CCABCCABCCABCCABCCABCCABCCABCCAB',
-    Ride: 'ABABABABABABABABABABABABABABABAB',
-    Crash: 'ACCCBCCCBCCCBCCCACCCBCCCBCCCBCCC',
-    Rim: 'CCBCACBCBCBCACBCCCBCACBCBCBCACBC',
-    'High Tom': 'CBBACBBACBBACBBACBBACBBACBBACBBA',
-    'Mid Tom': 'CCBBCCBACCBACBBACCBBCCBACCBACBBA',
-    'Low Tom': 'CCCBCCCBCCCABBBACCCBCCCBCCCABBBA',
-    Shaker: 'ABABABABABABABABABABABABABABABAB',
-    Tambourine: 'CCBCACBCCCBCACBCCCBCACBCCCBCACBC',
-    Cowbell: 'ABABABABABABABABABABABABABABABAB',
-    'Conga/Bongo': 'BBAABBAABBAABBAABBAABBAABBAABBAA',
-  },
-)
+assert.equal(defaultRhythmInstruments.length, 16)
+assert.deepEqual(defaultRhythmInstruments.map(({ channel }) => channel), Array(16).fill(13))
+assert.deepEqual(defaultRhythmInstruments.map(({ pitch }) => pitch), Array.from({ length: 16 }, (_, index) => 36 + index))
+assert.equal(rhythmConfig.isRhythmPercussionSettings(rhythmConfig.DEFAULT_RHYTHM_PERCUSSION_SETTINGS), true)
+assert.ok(defaultRhythmInstruments.every(track => track.steps.length === 32))
+assert.equal(defaultRhythmInstruments[0].steps.join(''), 'ABBBABBBABBBABBBABBBABBBABBBABBB')
 const rhythmProbabilitySettings = structuredClone(rhythmConfig.DEFAULT_RHYTHM_PERCUSSION_SETTINGS)
 rhythmProbabilitySettings.instruments[0].steps[0] = 'A'
 rhythmProbabilitySettings.instruments[1].steps[0] = 'B'

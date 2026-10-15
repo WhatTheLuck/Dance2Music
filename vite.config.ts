@@ -3,8 +3,28 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, type Connect, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { isRhythmPercussionSettings } from './src/config/rhythmPercussion'
+import { DRUM_SAMPLES } from './src/config/drumkit'
 const rhythmSettingsFile = fileURLToPath(new URL('./public/config/rhythm-percussion-settings.json', import.meta.url))
 const rhythmSettingsEndpoint = '/api/rhythm-percussion-settings'
+function drumkitAssets(): Plugin {
+  const samplePath = (fileName: string) => new URL(`./drumkit/${fileName}`, import.meta.url)
+  return {
+    name: 'drumkit-assets',
+    configureServer(server) {
+      server.middlewares.use('/drumkit', async (request, response) => {
+        try {
+          const fileName = decodeURIComponent((request.url ?? '').split('?')[0].slice(1))
+          if (!DRUM_SAMPLES.some(sample => sample.fileName === fileName)) { response.statusCode = 404; response.end(); return }
+          response.setHeader('Content-Type', 'audio/wav')
+          response.end(await readFile(samplePath(fileName)))
+        } catch { response.statusCode = 404; response.end() }
+      })
+    },
+    async generateBundle() {
+      for (const sample of DRUM_SAMPLES) this.emitFile({ type: 'asset', fileName: `drumkit/${sample.fileName}`, source: await readFile(samplePath(sample.fileName)) })
+    },
+  }
+}
 function rhythmSettingsPersistence(): Plugin {
   const register = (middlewares: Connect.Server) => {
     middlewares.use(rhythmSettingsEndpoint, async (request, response) => {
@@ -51,7 +71,7 @@ function rhythmSettingsPersistence(): Plugin {
   }
 }
 export default defineConfig({
-  plugins: [react(), rhythmSettingsPersistence()],
+  plugins: [react(), rhythmSettingsPersistence(), drumkitAssets()],
   server: { port: 5174, strictPort: true },
   preview: { port: 4174, strictPort: true },
   build: { target: 'es2022', rollupOptions: { output: { manualChunks(id) {

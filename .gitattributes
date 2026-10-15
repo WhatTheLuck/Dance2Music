@@ -3,5 +3,6 @@
 *.task binary
 *.mp4 binary
 *.WAV binary
+*.wav binary
 *.mid binary
 public/mediapipe/wasm/*.js -whitespace
