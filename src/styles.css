@@ -283,6 +283,39 @@ button:disabled { cursor: not-allowed; opacity: .38; }
 .sample-status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; line-height: 1.6; }
 .sample-status svg { flex-shrink: 0; color: var(--accent); }
 .sample-enable { color: var(--accent-ink); background: var(--accent); }
+.rhythm-probabilities { min-width: 0; padding: 12px; }
+.probability-explanation { margin: 0 0 12px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.probability-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 7px 12px; margin-bottom: 18px; }
+.probability-legend span { display: flex; align-items: baseline; gap: 7px; color: var(--muted); font-size: 10px; }
+.probability-legend b { color: var(--accent); font: 600 10px 'JetBrains Mono Variable', monospace; }
+.probability-step-list { display: flex; flex-direction: column; gap: 12px; }
+.step-probability-chart { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #0d100e; }
+.step-probability-chart.is-current { border-color: var(--accent); background: #151d0d; }
+.probability-step-label { display: flex; flex-direction: column; gap: 5px; }
+.probability-step-label strong { color: var(--ink); font: 600 10px 'JetBrains Mono Variable', monospace; }
+.probability-step-label > span { color: var(--muted); font-size: 10px; }
+.probability-step-label small { display: flex; flex-direction: column; justify-content: space-between; height: 116px; margin-top: 4px; color: var(--muted); text-align: right; font: 500 9px 'JetBrains Mono Variable', monospace; }
+.probability-bars { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 6px; min-width: 0; padding-top: 36px; }
+.probability-column { min-width: 0; text-align: center; }
+.probability-bar-well { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 116px; border-bottom: 1px solid var(--line); background: repeating-linear-gradient(to top, transparent 0 57px, var(--line) 57px 58px); }
+.probability-bar-well i { display: block; width: 70%; min-height: 1px; background: var(--accent); }
+.probability-bar-well i.is-zero { background: var(--faint); }
+.probability-value { position: absolute; top: -17px; right: 0; left: 0; color: var(--ink); font: 500 9px 'JetBrains Mono Variable', monospace; white-space: nowrap; }
+.probability-column > b { display: block; margin-top: 6px; color: var(--ink); font: 600 10px 'JetBrains Mono Variable', monospace; }
+.probability-instrument-name { display: block; margin-top: 4px; min-height: 26px; overflow-wrap: anywhere; color: var(--muted); font-size: 9px; line-height: 1.4; }
+@media (max-width: 700px) {
+  .rhythm-sequencer-header-actions { flex-wrap: wrap; }
+  .rhythm-probabilities { padding: 8px; }
+  .probability-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .probability-legend span { min-width: 0; font-size: 9px; overflow-wrap: anywhere; }
+  .step-probability-chart { grid-template-columns: 44px minmax(0, 1fr); gap: 5px; padding: 8px 5px; }
+  .probability-bars { gap: 2px; padding-top: 36px; }
+  .probability-step-label strong { font-size: 8px; }
+  .probability-step-label > span { font-size: 8px; }
+  .probability-value { top: -33px; writing-mode: vertical-rl; margin: auto; font-size: 8px; }
+  .probability-column > b { font-size: 8px; }
+  .probability-instrument-name { display: none; }
+}
 .rhythm-track-header > input, .rhythm-track-header label input[type='number'] { min-width: 0; height: 26px; padding: 0 7px; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; background: #090b0a; font: 650 9px 'JetBrains Mono Variable', monospace; }
 .rhythm-track-header > input { width: 100%; font-size: 10px; }
 .rhythm-track-header label { display: flex; align-items: center; gap: 5px; color: var(--muted); font: 650 8px 'JetBrains Mono Variable', monospace; white-space: nowrap; }

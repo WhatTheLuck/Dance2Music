@@ -22,4 +22,4 @@ export const TEST_VIDEOS: TestVideoOption[] = TEST_VIDEO_FILES.map((fileName, in
   url: `/video/${encodeURIComponent(fileName)}`,
 }))
 
-export const DEFAULT_TEST_VIDEO_URL = TEST_VIDEOS[0].url
+export const DEFAULT_TEST_VIDEO_URL = TEST_VIDEOS[6].url

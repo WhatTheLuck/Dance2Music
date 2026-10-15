@@ -33,7 +33,7 @@
       "name": "Kick 909 DMX",
       "channel": 13,
       "pitch": 36,
-      "probabilityFactor": 2.9,
+      "probabilityFactor": 5.7,
       "steps": [
         "A",
         "B",
@@ -74,7 +74,7 @@
       "name": "Snap Fingers",
       "channel": 13,
       "pitch": 37,
-      "probabilityFactor": 2.7,
+      "probabilityFactor": 6.3,
       "steps": [
         "C",
         "C",
@@ -115,7 +115,7 @@
       "name": "Clap Layered",
       "channel": 13,
       "pitch": 38,
-      "probabilityFactor": 2.5,
+      "probabilityFactor": 6.6,
       "steps": [
         "C",
         "C",
@@ -156,7 +156,7 @@
       "name": "Wood Block",
       "channel": 13,
       "pitch": 39,
-      "probabilityFactor": 1,
+      "probabilityFactor": 3,
       "steps": [
         "C",
         "C",
@@ -197,7 +197,7 @@
       "name": "Snare Vintage",
       "channel": 13,
       "pitch": 40,
-      "probabilityFactor": 2.7,
+      "probabilityFactor": 4.6,
       "steps": [
         "C",
         "C",
@@ -402,7 +402,7 @@
       "name": "Tom 808 DMX",
       "channel": 13,
       "pitch": 45,
-      "probabilityFactor": 1,
+      "probabilityFactor": 2.8,
       "steps": [
         "C",
         "C",
@@ -525,7 +525,7 @@
       "name": "Synth Prism Dmin",
       "channel": 13,
       "pitch": 48,
-      "probabilityFactor": 1,
+      "probabilityFactor": 2.1,
       "steps": [
         "C",
         "C",
@@ -566,7 +566,7 @@
       "name": "Synth Prism Emin",
       "channel": 13,
       "pitch": 49,
-      "probabilityFactor": 1,
+      "probabilityFactor": 1.7,
       "steps": [
         "C",
         "C",
@@ -607,7 +607,7 @@
       "name": "Crash 808 Prommer",
       "channel": 13,
       "pitch": 50,
-      "probabilityFactor": 1,
+      "probabilityFactor": 2.1,
       "steps": [
         "A",
         "C",

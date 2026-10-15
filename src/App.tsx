@@ -2,9 +2,11 @@ import { Aperture, Camera, CheckCircle, Cpu, DownloadSimple, FloppyDisk, MusicNo
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { PerformanceStage, type RuntimeStatus } from './components/PerformanceStage'
+import { RhythmProbabilityHistograms } from './components/RhythmProbabilityHistograms'
+import savedRhythmSettings from '../public/config/rhythm-percussion-settings.json'
 import { CAMERA_RESOLUTION_PRESETS, DEFAULT_CAMERA_RESOLUTION, type CameraResolution } from './config/camera'
 import { DEFAULT_DANCE_SETTINGS, type DanceSettings } from './config/dance'
-import { DEFAULT_RHYTHM_PERCUSSION_SETTINGS, RHYTHM_LIMBS, RHYTHM_STEP_COUNT, type RhythmInstrumentRule, type RhythmPercussionSettings, type RhythmStepState } from './config/rhythmPercussion'
+import { DEFAULT_RHYTHM_PERCUSSION_SETTINGS, normalizeRhythmSettings, RHYTHM_LIMBS, RHYTHM_STEP_COUNT, type RhythmInstrumentRule, type RhythmPercussionSettings, type RhythmStepState } from './config/rhythmPercussion'
 import { DRUM_SAMPLES, drumSampleForPitch } from './config/drumkit'
 import { DrumSampler } from './services/audio/DrumSampler'
 import { DANCE_VOICE_RANGES, midiNoteName } from './config/midi'
@@ -43,7 +45,7 @@ export default function App() {
   const [samplerStatus, setSamplerStatus] = useState(sampler.snapshot)
   const [danceStyle, setDanceStyle] = useState<DanceStyle>('rhythm')
   const [danceSettings, setDanceSettings] = useState<DanceSettings>({ ...DEFAULT_DANCE_SETTINGS })
-  const [rhythmSettings, setRhythmSettings] = useState<RhythmPercussionSettings>(() => structuredClone(DEFAULT_RHYTHM_PERCUSSION_SETTINGS))
+  const [rhythmSettings, setRhythmSettings] = useState<RhythmPercussionSettings>(() => structuredClone(normalizeRhythmSettings(savedRhythmSettings) ?? DEFAULT_RHYTHM_PERCUSSION_SETTINGS))
   const [rhythmSettingsLoaded, setRhythmSettingsLoaded] = useState(false)
   const [rhythmSettingsSaving, setRhythmSettingsSaving] = useState(false)
   const [source, setSource] = useState<VideoSource>('demo')
@@ -749,6 +751,7 @@ function RhythmPercussionSequencer({
   onSave: () => Promise<void>
   onPreview: (pitch: number) => void
 }) {
+  const [view, setView] = useState<'steps' | 'probabilities'>('steps')
   const update = <Key extends keyof RhythmPercussionSettings>(key: Key, value: RhythmPercussionSettings[Key]) => {
     setSettings((current) => ({ ...current, [key]: value }))
   }
@@ -774,6 +777,9 @@ function RhythmPercussionSequencer({
       <header className="rhythm-sequencer-header">
         <div><strong>打击乐配置</strong><span>{settings.instruments.length} SAMPLES · 8 BEATS · 32 STEPS</span></div>
         <div className="rhythm-sequencer-header-actions">
+          <button className="rhythm-save-button" aria-pressed={view === 'probabilities'} onClick={() => setView(current => current === 'steps' ? 'probabilities' : 'steps')}>
+            <Waveform size={15} />{view === 'steps' ? '查看概率分布' : '返回步进编辑'}
+          </button>
           <button className="rhythm-save-button" disabled={!settingsLoaded || saving} onClick={() => void onSave()}>
             <FloppyDisk size={15} />
             {saving ? '正在保存' : settingsLoaded ? '保存全部参数' : '正在加载'}
@@ -811,7 +817,7 @@ function RhythmPercussionSequencer({
         />
         <ParameterControl label="A / B 倍率" value={settings.aProbabilityMultiplier} min={1} max={5} step={0.1} unit="×" onChange={(value) => update('aProbabilityMultiplier', value)} />
       </div>
-      <div className="rhythm-sequencer-scroll" tabIndex={0}>
+      {view === 'probabilities' ? <RhythmProbabilityHistograms settings={settings} currentStep={currentStep} /> : <div className="rhythm-sequencer-scroll" tabIndex={0}>
         <div className="rhythm-step-ruler" aria-hidden="true">
           {Array.from({ length: RHYTHM_STEP_COUNT }, (_, step) => <span key={step} className={step % 4 === 0 ? 'is-downbeat' : step % 4 === 2 ? 'is-offbeat' : ''}>{rhythmBeatMarker(step)}</span>)}
         </div>
@@ -840,6 +846,7 @@ function RhythmPercussionSequencer({
           ))}
         </div>
       </div>
+      }
     </section>
   )
 }
